@@ -80,3 +80,7 @@ AGENT.md
 .DS_Store
 **/.DS_Store
 Thumbs.db
+
+# Build stamps and prebuilt voice libraries (regenerate with scripts/build-voice-deps.sh)
+MSGPNotifyBridge/src/src/
+.voice-deps/

@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "MSGPPrefs.h"
+#import "LEMRainbowGlass.h"
 #import "MSGPlus.h"
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -10,7 +11,7 @@
 @end
 static NSString *const G=@"lem.chat.nativeGlass";
 static CGFloat glassAmount(NSString *key){return MAX(0,MIN(1,[MSGPPrefs.shared doubleForKey:key]));}
-static BOOL pureGlass(void){return [MSGPPrefs.shared boolForKey:@"lem.glass.pure"];}
+static BOOL pureGlass(void){return [MSGPPrefs.shared boolForKey:@"lem.glass.pure"] || ([MSGPPrefs.shared boolForKey:@"lem.rainbow.enabled"] && ![MSGPPrefs.shared boolForKey:@"lem.rainbow.full"]);}
 static char kGlass,kOriginal,kInnerOriginal,kLayerOriginal,kLayerApplied,kTint,kSpringGesture;
 @interface LEMGlassSpring : NSObject <UIGestureRecognizerDelegate>
 - (void)tap:(UITapGestureRecognizer *)g;
@@ -223,7 +224,9 @@ static void applyGlass(UIView *v){
  if(!bubble&&([name isEqualToString:@"LSComposerTextViewStackView"]||[name isEqualToString:@"MSGThreadComposerBarPillView"]))LEMObserveChatComposer(v);
  if(!enabled(bubble)){removeGlass(v);return;}
  
- if(!v.window||v.hidden||v.bounds.size.width<24||v.bounds.size.height<19||v.bounds.size.height>(bubble?180:100))return;
+ // Composer grows with multiline text/media caption: never freeze glass at the
+ // old 100pt guard, or frame/radius/rainbow border stop following bounds.
+ if(!v.window||v.hidden||v.bounds.size.width<24||v.bounds.size.height<19||v.bounds.size.height>(bubble?180:340))return;
  for(UIView *p=v.superview;p;p=p.superview)if([p isKindOfClass:UIVisualEffectView.class]||objc_getAssociatedObject(p,&kGlass)){removeGlass(v);return;}
  for(UIView *child in glassViews.allObjects)if(child!=v&&[child isDescendantOfView:v]&&objc_getAssociatedObject(child,&kGlass))return;
  for(UIView *child in v.subviews)if([child isKindOfClass:UIVisualEffectView.class]&&child!=objc_getAssociatedObject(v,&kGlass))return;
@@ -240,7 +243,7 @@ static void applyGlass(UIView *v){
  if(bg&&CGColorGetAlpha(bg.CGColor)>.1){old=bg;objc_setAssociatedObject(v,&kOriginal,bg,1);}
  UIColor *tint=bubble&&old?[old colorWithAlphaComponent:(pureGlass()?.16:.72)]:nil;
  UIColor *lastTint=objc_getAssociatedObject(v,&kTint);
- if(!fx|| (bubble&&tint&&![lastTint isEqual:tint])){
+ if(!fx|| (tint&&![lastTint isEqual:tint]) || (!tint&&lastTint)){
  UIVisualEffect *effect=[(id)cls effectWithStyle:1];if(!effect)return;
  if(tint&&[(id)effect respondsToSelector:@selector(setTintColor:)])[(id)effect setTintColor:tint];
  if(!fx){fx=[[UIVisualEffectView alloc]initWithEffect:effect];fx.userInteractionEnabled=NO;fx.accessibilityElementsHidden=YES;fx.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;objc_setAssociatedObject(v,&kGlass,fx,1);[v insertSubview:fx atIndex:0];[glassViews addObject:v];}
@@ -251,11 +254,12 @@ static void applyGlass(UIView *v){
  // Preserve original color as native tint; if unsupported leave the original bubble unchanged.
  if(!bubble||!tint||[(id)fx.effect respondsToSelector:@selector(setTintColor:)])v.backgroundColor=UIColor.clearColor;
  }
- fx.frame=v.bounds;fx.layer.cornerRadius=bubble?(v.layer.cornerRadius>1?v.layer.cornerRadius:MIN(v.bounds.size.height*.5,18)):MIN(v.bounds.size.height*.5,30);
+ fx.frame=v.bounds;fx.layer.cornerRadius=bubble?(v.layer.cornerRadius>1?v.layer.cornerRadius:MIN(v.bounds.size.height*.5,18)):MIN(v.bounds.size.height*.5,26);
  fx.clipsToBounds=YES;
  springAttach(v);
- fx.layer.borderWidth=glassAmount(@"lem.glass.edge")*.75;
+ fx.layer.borderWidth=[MSGPPrefs.shared boolForKey:@"lem.rainbow.enabled"]?0:glassAmount(@"lem.glass.edge")*.75;
  fx.layer.borderColor=[UIColor.whiteColor colorWithAlphaComponent:glassAmount(@"lem.glass.edge")*.40].CGColor;
+ LEMRainbowApply(fx,fx.layer.cornerRadius);
  if(surface)fadeSurface(surface,bubble);
  if(bubble)fixBubbleBacking(v,surface,fx.layer.cornerRadius);
  if(!bubble||!surface)cleanLayers(v,bubble);if(!bubble){clearInner(v,v,0);inspectInput(v);}
@@ -298,7 +302,8 @@ static void LEMInstallChatGlass(void) {
   if(viewHook(targets[i])){[installed addObject:name];[installedGlass addObject:name];NSLog(@"[LEM Chat Glass] installed %@",name);}
  }
 }
-__attribute__((constructor)) static void LEMChatGlassBoot(void) {
+__attribute__((constructor)) static void LEMChatGlassBoot(void) { if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
  dispatch_async(dispatch_get_main_queue(), ^{
   activeGlass=[NSMutableSet new];installedGlass=[NSMutableArray new];
   clearedViews=[NSHashTable weakObjectsHashTable];touchedLayers=[NSHashTable weakObjectsHashTable];

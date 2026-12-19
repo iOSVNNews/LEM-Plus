@@ -7,6 +7,9 @@
 #import "MSGPTrace.h"
 #import "MSGPNotificationDedup.h"
 
+extern "C" void LEMAutoReplyCaptureNotification(NSString *title, NSString *body,
+                                                NSString *threadId, NSDictionary *userInfo);
+
 %group MSGPNotificationDedup
 
 %hook UNUserNotificationCenter
@@ -14,6 +17,8 @@
 - (void)addNotificationRequest:(UNNotificationRequest *)request
          withCompletionHandler:(void (^)(NSError *error))completionHandler {
     UNNotificationContent *posted = request.content;
+    LEMAutoReplyCaptureNotification(posted.title, posted.body,
+                                    posted.threadIdentifier, posted.userInfo);
     if ([MSGPPrefs.shared boolForKey:@"lem.privacy.notificationPreview"]) {
         UNMutableNotificationContent *content = [posted mutableCopy];
         content.title = @"Messenger";

@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "LEMStartupGuard.h"
 #import <objc/runtime.h>
 #import "MSGPPrefs.h"
 #import "MSGPlus.h"
@@ -74,12 +75,13 @@ static void cleanRefresh(void){
 NSString *LEMCleanReport(void){
     return [NSString stringWithFormat:@"Clean: suggestions %@ | hooks %lu | Story %@ | Notes %@ | hidden %lu",[MSGPPrefs.shared boolForKey:PS]?@"ON":@"OFF",(unsigned long)suggestionHooks,[MSGPPrefs.shared boolForKey:ST]?@"ON":@"OFF",[MSGPPrefs.shared boolForKey:NT]?@"ON":@"OFF",(unsigned long)hiddenViews.count];
 }
-__attribute__((constructor)) static void LEMCleanBoot(void){
+__attribute__((constructor)) static void LEMCleanBoot(void){ if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
     dispatch_async(dispatch_get_main_queue(),^{
         installed=[NSMutableSet new];hiddenViews=[NSHashTable weakObjectsHashTable];installSuggestions();
         for(NSNumber *delay in @[@2,@8,@20])dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay.doubleValue*NSEC_PER_SEC)),dispatch_get_main_queue(),^{installSuggestions();});
         [NSNotificationCenter.defaultCenter addObserverForName:MSGPSettingsDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){cleanRefresh();}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){installSuggestions();cleanRefresh();}];
-        NSTimer *timer=[NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t){cleanRefresh();}];[NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+        NSTimer *timer=[NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t){if(LEMStartupIsReady())cleanRefresh();}];[NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
     });
 }

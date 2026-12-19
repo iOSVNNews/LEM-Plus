@@ -83,7 +83,7 @@ static BOOL MSGPIsProtectedPath(NSString *relativePath) {
 
 /// Scratch this tweak owns, kept out of the temporary-directory sweep.
 static BOOL MSGPIsOurScratch(NSString *name) {
-    return [name hasPrefix:@"MSGP"] || [name hasPrefix:@"Messenger-Plus-"];
+    return [name hasPrefix:@"MSGP"] || ([name hasPrefix:@"Messenger-Plus-"] || [name hasPrefix:@"LEM-Plus-"]);
 }
 
 #pragma mark - Staging and the schedule

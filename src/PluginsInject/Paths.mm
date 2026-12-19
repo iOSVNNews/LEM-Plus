@@ -352,6 +352,11 @@ BOOL msgpShouldLeaveAppGroupAlone(NSString *group) {
 	return msgpProcessHasOriginalEntitlements() || msgpProcessHoldsAppGroup(group);
 }
 
+// C-linkage wrapper for plain ObjC callers (call diagnostics in LEMHushPort).
+extern "C" BOOL LEMProcessHasEntitlement(NSString *key);
+extern "C" NSString *LEMProcessEntitlementString(NSString *key);
+extern "C" BOOL LEMProcessHasOriginalEntitlements(void);
+
 // Whether this process's signature carries the entitlement at all.
 BOOL msgpProcessHasEntitlement(NSString *key) {
 	MSGPSecTaskRef task = SecTaskCreateFromSelf(NULL);
@@ -365,4 +370,27 @@ BOOL msgpProcessHasEntitlement(NSString *key) {
 		CFRelease(value);
 	}
 	return held;
+}
+
+extern "C" BOOL LEMProcessHasEntitlement(NSString *key) {
+	return msgpProcessHasEntitlement(key);
+}
+
+
+// String entitlement value (e.g. aps-environment development vs production):
+// presence alone does not prove a production push/VoIP-capable signature.
+extern "C" NSString *LEMProcessEntitlementString(NSString *key) {
+	MSGPSecTaskRef task = SecTaskCreateFromSelf(NULL);
+	if (!task) return nil;
+	CFTypeRef value = SecTaskCopyValueForEntitlement(task, (__bridge CFStringRef)key, NULL);
+	CFRelease(task);
+	NSString *result = nil;
+	if (value && CFGetTypeID(value) == CFStringGetTypeID())
+		result = [(__bridge NSString *)value copy];
+	if (value) CFRelease(value);
+	return result;
+}
+
+extern "C" BOOL LEMProcessHasOriginalEntitlements(void) {
+	return msgpProcessHasOriginalEntitlements();
 }

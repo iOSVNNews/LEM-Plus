@@ -1,4 +1,5 @@
 #import "LEMWallpaper.h"
+#import "LEMStartupGuard.h"
 #import "MSGPPrefs.h"
 #import "MSGPlus.h"
 #import <PhotosUI/PhotosUI.h>
@@ -40,6 +41,8 @@ static void fitWallpaper(UIImageView *v,UIView *host){
     v.center=CGPointMake(size.width*.5+(amount(KX)-.5)*size.width*(scale-1),size.height*.5+(amount(KY)-.5)*size.height*(scale-1));
 }
 static CGFloat effectiveShade(UIView *v){return [MSGPPrefs.shared boolForKey:KAuto]&&v.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark?MAX(amount(KDark),.26):amount(KDark);}
+// Settings preview follows the saved choice even while Pause-all masks runtime.
+static CGFloat previewShade(UIView *v){return [MSGPPrefs.shared rawBoolForKey:KAuto]&&v.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark?MAX(amount(KDark),.26):amount(KDark);}
 static void restore(UIView *v,char *key){
     id old=objc_getAssociatedObject(v,key);
     if(!old)return;
@@ -295,7 +298,7 @@ void LEMApplyInboxWallpaper(UIView *wordmark){
     [fillProbe removeAllObjects];[rowProbe removeAllObjects];segmentedCount=0;
     for(UIView *list in lists){[activeLists addObject:list];clearList(list,root);}
     if(!wallpaperTimer){
-        wallpaperTimer=[NSTimer timerWithTimeInterval:.75 repeats:YES block:^(NSTimer *timer){updateListSurfaces();}];
+        wallpaperTimer=[NSTimer timerWithTimeInterval:.75 repeats:YES block:^(NSTimer *timer){if(LEMStartupIsReady())updateListSurfaces();}];
         [NSRunLoop.mainRunLoop addTimer:wallpaperTimer forMode:NSRunLoopCommonModes];
     }
     lastRoot=NSStringFromClass(root.class);lastLists=lists.count;
@@ -309,7 +312,8 @@ static void refresh(void){
     for(UIView *w in wordmarks.allObjects)if(w.window){LEMApplyInboxWallpaper(w);return;}
     restoreAll();
 }
-__attribute__((constructor)) static void boot(void){
+__attribute__((constructor)) static void boot(void){ if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
     dispatch_async(dispatch_get_main_queue(), ^{
         roots=[NSHashTable weakObjectsHashTable];wordmarks=[NSHashTable weakObjectsHashTable];cleared=[NSHashTable weakObjectsHashTable];listProbe=[NSMutableOrderedSet new];fillProbe=[NSMutableOrderedSet new];activeLists=[NSHashTable weakObjectsHashTable];clearedLayers=[NSHashTable weakObjectsHashTable];rowProbe=[NSMutableOrderedSet new];renderedBackings=[NSHashTable weakObjectsHashTable];
         [NSNotificationCenter.defaultCenter addObserverForName:MSGPSettingsDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){refresh();}];
@@ -331,7 +335,7 @@ __attribute__((constructor)) static void boot(void){
     [NSLayoutConstraint activateConstraints:@[[scroll.topAnchor constraintEqualToAnchor:safe.topAnchor],[scroll.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],[scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],[scroll.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
        [self.stack.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:18],[self.stack.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-18],[self.stack.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:20],[self.stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-20],[self.stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-40]]];
     UILabel *title=[UILabel new];title.text=@"Bật ảnh nền riêng";title.font=[UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
-    self.toggle=[UISwitch new];self.toggle.on=[MSGPPrefs.shared boolForKey:KOn];[self.toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
+    self.toggle=[UISwitch new];self.toggle.on=[MSGPPrefs.shared rawBoolForKey:KOn];[self.toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
     UIStackView *row=[[UIStackView alloc]initWithArrangedSubviews:@[title,self.toggle]];row.axis=UILayoutConstraintAxisHorizontal;row.alignment=UIStackViewAlignmentCenter;[self.stack addArrangedSubview:row];
     UIView *frame=[UIView new];frame.backgroundColor=UIColor.systemBackgroundColor;frame.layer.cornerRadius=20;frame.clipsToBounds=YES;[frame.heightAnchor constraintEqualToConstant:260].active=YES;
     self.preview=[[UIImageView alloc]init];self.preview.contentMode=UIViewContentModeScaleAspectFill;self.preview.clipsToBounds=YES;self.preview.translatesAutoresizingMaskIntoConstraints=YES;self.preview.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;[frame addSubview:self.preview];
@@ -341,7 +345,7 @@ __attribute__((constructor)) static void boot(void){
     [self addButton:@"Chọn ảnh từ thư viện" action:@selector(choose)];
     [self addSlider:@"Độ hiển thị ảnh" key:KOpacity tag:1];[self addSlider:@"Độ làm mờ" key:KBlur tag:2];[self addSlider:@"Độ tối ảnh nền" key:KDark tag:3];
     [self addSlider:@"Thu phóng ảnh" key:KZoom tag:4];[self addSlider:@"Vị trí ngang" key:KX tag:5];[self addSlider:@"Vị trí dọc" key:KY tag:6];
-    UISwitch *autoShade=[UISwitch new];autoShade.on=[MSGPPrefs.shared boolForKey:KAuto];[autoShade addTarget:self action:@selector(autoShadeChanged:) forControlEvents:UIControlEventValueChanged];
+    UISwitch *autoShade=[UISwitch new];autoShade.on=[MSGPPrefs.shared rawBoolForKey:KAuto];[autoShade addTarget:self action:@selector(autoShadeChanged:) forControlEvents:UIControlEventValueChanged];
     UILabel *autoLabel=[UILabel new];autoLabel.text=@"Tự làm tối khi bật Dark Mode";autoLabel.numberOfLines=0;
     UIStackView *autoRow=[[UIStackView alloc]initWithArrangedSubviews:@[autoLabel,autoShade]];autoRow.alignment=UIStackViewAlignmentCenter;autoRow.spacing=8;[self.stack addArrangedSubview:autoRow];
     [self addButton:@"Xóa ảnh và trở về nền gốc" action:@selector(resetImage)];
@@ -361,10 +365,10 @@ __attribute__((constructor)) static void boot(void){
 - (NSString *)keyForSlider:(UISlider *)s{return s.tag==1?KOpacity:s.tag==2?KBlur:s.tag==3?KDark:s.tag==4?KZoom:s.tag==5?KX:KY;}
 - (void)autoShadeChanged:(UISwitch *)s{[MSGPPrefs.shared setBool:s.on forKey:KAuto];[MSGPPrefs.shared commit];[self updatePreview];}
 - (void)viewDidLayoutSubviews{[super viewDidLayoutSubviews];fitWallpaper(self.preview,self.preview.superview);}
-- (void)sliderPreview:(UISlider *)s{[MSGPPrefs.shared setDouble:s.value forKey:[self keyForSlider:s]];self.preview.alpha=amount(KOpacity);self.shade.alpha=effectiveShade(self.shade);fitWallpaper(self.preview,self.preview.superview);}
+- (void)sliderPreview:(UISlider *)s{[MSGPPrefs.shared setDouble:s.value forKey:[self keyForSlider:s]];self.preview.alpha=amount(KOpacity);self.shade.alpha=previewShade(self.shade);fitWallpaper(self.preview,self.preview.superview);}
 - (void)sliderCommit:(UISlider *)s{[self sliderPreview:s];[MSGPPrefs.shared commit];[self updatePreview];}
 - (void)toggleChanged:(UISwitch *)s{[MSGPPrefs.shared setBool:s.on forKey:KOn];[MSGPPrefs.shared commit];}
-- (void)updatePreview{self.preview.image=processedImage();self.preview.alpha=amount(KOpacity);self.shade.alpha=effectiveShade(self.shade);fitWallpaper(self.preview,self.preview.superview);}
+- (void)updatePreview{self.preview.image=processedImage();self.preview.alpha=amount(KOpacity);self.shade.alpha=previewShade(self.shade);fitWallpaper(self.preview,self.preview.superview);}
 - (void)choose{
     PHPickerConfiguration *cfg=[[PHPickerConfiguration alloc]init];cfg.filter=PHPickerFilter.imagesFilter;cfg.selectionLimit=1;
     PHPickerViewController *picker=[[PHPickerViewController alloc]initWithConfiguration:cfg];picker.delegate=self;[self presentViewController:picker animated:YES completion:nil];

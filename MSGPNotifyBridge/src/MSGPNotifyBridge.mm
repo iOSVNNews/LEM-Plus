@@ -170,11 +170,44 @@ static void msgpWarmSharedContainer(void) {
 		quiet.interruptionLevel = UNNotificationInterruptionLevelPassive;
 		contentHandler(quiet);
 		// Delivery is asynchronous, so retry: the first attempt keeps the flash
-		// short, the later ones catch a slow delivery.
+		// short, the later ones catch a slow delivery. BUT only take the
+		// emptied push down when a real sibling notification for the same
+		// message/thread is actually delivered; otherwise this quiet copy
+		// is the only notification the user gets, and removing it is why
+		// notifications sometimes never showed (2026-12-14).
 		for (NSNumber *delay in @[ @0.1, @0.3, @1.0, @3.0 ]) {
 			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
 			               dispatch_get_main_queue(), ^{
-				[center removeDeliveredNotificationsWithIdentifiers:@[ identifier ]];
+				[center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *delivered) {
+					NSString *mid = nil;
+					for (NSString *k in @[@"mid", @"oti", @"messageId", @"message_id"]) {
+						id v = request.content.userInfo[k];
+						if ([v isKindOfClass:NSString.class] && [v length]) { mid = v; break; }
+						if ([v isKindOfClass:NSNumber.class]) { mid = [v stringValue]; break; }
+					}
+					for (UNNotification *note in delivered) {
+						if ([note.request.identifier isEqualToString:identifier]) continue;
+						UNNotificationContent *c = note.request.content;
+						if (!c.title.length && !c.body.length) continue;
+						BOOL same = NO;
+						if (mid.length) {
+							for (NSString *k in @[@"mid", @"oti", @"messageId", @"message_id"]) {
+								id v = c.userInfo[k];
+								NSString *other = [v isKindOfClass:NSString.class] ? v
+								    : [v isKindOfClass:NSNumber.class] ? [v stringValue] : nil;
+								if ([other isEqualToString:mid]) { same = YES; break; }
+							}
+						} else if (request.content.threadIdentifier.length &&
+						           [c.threadIdentifier isEqualToString:request.content.threadIdentifier] &&
+						           fabs(note.date.timeIntervalSinceNow) < 120) {
+							same = YES;
+						}
+						if (same) {
+							[center removeDeliveredNotificationsWithIdentifiers:@[ identifier ]];
+							return;
+						}
+					}
+				}];
 			});
 		}
 	}];

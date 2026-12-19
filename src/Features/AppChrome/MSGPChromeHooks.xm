@@ -11,11 +11,8 @@
 #import "MSGPPrefs.h"
 #import "LEMWallpaper.h"
 #import "MSGPHeaders.h"
-#import "MSGPCacheCleaner.h"
 #import "MSGPSettingsController.h"
 #import "MSGPTrace.h"
-#import "MSGPUpdateChecker.h"
-#import "MSGPWelcomeController.h"
 
 #import <objc/runtime.h>
 #import <QuartzCore/QuartzCore.h>
@@ -170,12 +167,6 @@ static void LEMUpdateWordmark(UIView *view) {
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
 
-        MSGP_ONCE(gBootstrapped) {
-            MSGPLog(@"chat list is up");
-            [MSGPCacheCleaner clearCachesAtLaunchIfDue];
-            [MSGPWelcomeController presentIfNeeded];
-            [MSGPUpdateChecker checkOnLaunch];
-        }
     );
 }
 

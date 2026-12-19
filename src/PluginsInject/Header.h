@@ -11,7 +11,7 @@
 #import <Foundation/Foundation.h>
 
 #if DEBUG
-#define PILog(fmt, ...) NSLog(@"[Messenger Plus] " fmt, ##__VA_ARGS__)
+#define PILog(fmt, ...) NSLog(@"[LEM Plus] " fmt, ##__VA_ARGS__)
 #else
 #define PILog(fmt, ...) do {} while (0)
 #endif

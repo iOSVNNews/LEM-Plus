@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, readonly) MSGPPrefs *shared;
 
 - (BOOL)boolForKey:(NSString *)key;
+- (BOOL)rawBoolForKey:(NSString *)key;
 - (void)setBool:(BOOL)value forKey:(NSString *)key;
 
 - (double)doubleForKey:(NSString *)key;

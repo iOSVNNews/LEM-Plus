@@ -18,6 +18,7 @@ TWEAK_NAME = MessengerPlus
 MessengerPlus_FILES = \
 	src/Core/MSGPlus.m \
 	src/Core/MSGPPrefs.m \
+	src/Core/LEMStartupGuard.m \
 	src/Core/MSGPResources.m \
 	src/Core/MSGPTrace.m \
 	src/Core/MSGPEntry.xm \
@@ -30,7 +31,10 @@ MessengerPlus_FILES = \
 	src/UI/Sheet/MSGPDetentPresentationController.m \
 	src/Settings/MSGPSearchBar.m \
 	src/Settings/MSGPSettingsController.m \
+	src/Features/AppIcons/MSGPAppIconController.m \
+	src/Features/AppIcons/MSGPAppIconHooks.xm \
 	src/Features/AppChrome/MSGPChromeHooks.xm \
+	src/Features/AppChrome/LEMRainbowGlass.m \
 	src/Features/AppChrome/LEMChatGlass.m \
 	src/Features/AppChrome/LEMHeaderMenuGlass.m \
 	src/Features/AppChrome/LEMWallpaper.m \
@@ -39,25 +43,16 @@ MessengerPlus_FILES = \
 	src/Features/AppChrome/LEMClean.m \
 	src/Features/Privacy/LEMPrivacyPro.m \
 	src/Features/Privacy/LEMRecallLab.m \
-	src/Features/Privacy/LEMRecallRenderer.m \
-	src/Features/AppIcons/MSGPAppIconController.m \
-	src/Features/AppIcons/MSGPAppIconHooks.xm \
-	src/Features/Cache/MSGPCacheCleaner.m \
-	src/Features/Language/MSGPLanguageController.m \
-	src/Features/Links/MSGPLinkHooks.xm \
-	src/Features/Media/MSGPMediaHooks.xm \
-	src/Features/FacebookPlus/MSGPFacebookPlusHooks.xm \
+	src/Features/Privacy/LEMSQLAntiTombstone.m \
+	src/Features/Privacy/LEMViewOnce.m \
+	src/Features/Privacy/LEMAutoReply.m \
+	src/Features/Privacy/LEMHushPort.m \
+	src/Features/Privacy/LEMSpecialContacts.m \
+	src/Features/Privacy/LEMFunPack.m \
+	src/Features/Privacy/LEMFunPack2.m \
 	src/Features/Notifications/MSGPNotificationDedup.m \
 	src/Features/Notifications/MSGPNotificationHooks.xm \
-	src/Features/Onboarding/MSGPWelcomeController.m \
-	src/Features/Confirmation/MSGPConfirmHooks.xm \
-	src/Features/Privacy/MSGPReadReceiptHooks.xm \
-	src/Features/Privacy/MSGPScreenshotHooks.xm \
-	src/Features/Stories/MSGPStoryHooks.xm \
 	src/Features/TabBar/MSGPTabBarHooks.xm \
-	src/Features/Update/MSGPUpdateChecker.m \
-	src/Features/Update/MSGPUpdateController.m \
-	src/Features/Universal/MSGPUniversalHooks.xm \
 	src/PluginsInject/PluginsInject.mm \
 	src/PluginsInject/Paths.mm \
 	src/PluginsInject/SecRebinds.xm \
@@ -83,29 +78,15 @@ MSGP_INCLUDE_DIRS = \
 	src/Features \
 	src/Features/AppChrome \
 	src/Features/AppIcons \
-	src/Features/Cache \
-	src/Features/Confirmation \
-	src/Features/Language \
-	src/Features/Links \
-	src/Features/Media \
-	src/Features/FacebookPlus \
 	src/Features/Notifications \
-	src/Features/Onboarding \
 	src/Features/Privacy \
-	src/Features/Stories \
 	src/Features/TabBar \
-	src/Features/Update \
-	src/Features/Universal \
 	src/PluginsInject
 
 MessengerPlus_CFLAGS  = -fobjc-arc -Wno-deprecated-declarations \
 	-DMSGP_VERSION='@"$(MSGP_VERSION)"' \
 	$(addprefix -I,$(MSGP_INCLUDE_DIRS))
-# Voice DSP libraries built for arm64 by scripts/build-voice-deps.sh.
-MessengerPlus_FILES += src/Features/Media/LEMVoicePro.m
-MessengerPlus_CFLAGS += -I$(CURDIR)/.voice-deps/include
-MessengerPlus_LDFLAGS += $(CURDIR)/.voice-deps/lib/libopus.a $(CURDIR)/.voice-deps/lib/liblemworld.a -lc++
-MessengerPlus_FRAMEWORKS = UIKit Foundation Photos PhotosUI QuartzCore CoreImage CoreGraphics CoreText AVFoundation CoreMedia Security WebKit UserNotifications LocalAuthentication
+MessengerPlus_FRAMEWORKS = UIKit Foundation Photos PhotosUI QuartzCore CoreImage CoreGraphics CoreText ImageIO AVFoundation AVKit CoreMedia Security WebKit UserNotifications LocalAuthentication
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

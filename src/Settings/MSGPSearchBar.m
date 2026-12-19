@@ -5,7 +5,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
-static const CGFloat kBarHeight = 48.0;
+static const CGFloat kBarHeight = 52.0;
 static const CGFloat kBarInset = 16.0;
 static const CGFloat kBarGap = 10.0;
 
@@ -19,7 +19,15 @@ static UIVisualEffect *MSGPSearchGlass(void) {
         [glass respondsToSelector:withStyle]
             ? ((id (*)(Class, SEL, NSInteger))objc_msgSend)(glass, withStyle, 0)
             : [[glass alloc] init];
-    return [effect isKindOfClass:UIVisualEffect.class] ? effect : nil;
+    if (![effect isKindOfClass:UIVisualEffect.class]) return nil;
+    if ([effect respondsToSelector:@selector(setTintColor:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(effect, @selector(setTintColor:),
+            [UIColor colorWithRed:0.20 green:0.50 blue:1.0 alpha:0.12]);
+    }
+    if ([effect respondsToSelector:@selector(setInteractive:)]) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(effect, @selector(setInteractive:), YES);
+    }
+    return effect;
 }
 
 @implementation MSGPSearchBar {
@@ -49,12 +57,21 @@ static UIVisualEffect *MSGPSearchGlass(void) {
 - (void)buildWithPlaceholder:(NSString *)placeholder {
     self.layer.cornerRadius = kBarHeight / 2.0;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.clipsToBounds = YES;
+    self.clipsToBounds = NO;
+    self.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.layer.shadowOpacity = 0.35;
+    self.layer.shadowRadius = 18;
+    self.layer.shadowOffset = CGSizeMake(0, 6);
 
     UIVisualEffect *glass = MSGPSearchGlass();
     UIView *content = self;
     if (glass) {
         UIVisualEffectView *effectView = [[UIVisualEffectView alloc] initWithEffect:glass];
+        effectView.layer.cornerRadius = kBarHeight / 2.0;
+        effectView.layer.cornerCurve = kCACornerCurveContinuous;
+        effectView.clipsToBounds = YES;
+        effectView.layer.borderWidth = 0.5;
+        effectView.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.22].CGColor;
         effectView.translatesAutoresizingMaskIntoConstraints = NO;
         [self addSubview:effectView];
         [NSLayoutConstraint activateConstraints:@[
@@ -67,7 +84,8 @@ static UIVisualEffect *MSGPSearchGlass(void) {
     } else {
         self.backgroundColor = MSGPCardColor();
         self.layer.borderWidth = 1.0;
-        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
+        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
+        self.clipsToBounds = YES;
     }
 
     UIImageView *icon = [[UIImageView alloc]

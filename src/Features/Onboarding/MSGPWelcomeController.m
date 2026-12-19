@@ -147,7 +147,7 @@ static const CGFloat kButtonHeight  = 54.0;
     }
 
     UILabel *name = [[UILabel alloc] init];
-    name.text = @"Messenger Plus";
+    name.text = @"LEM Plus";
     name.font = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
     name.textColor = UIColor.whiteColor;
     [row addArrangedSubview:name];

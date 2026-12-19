@@ -132,6 +132,61 @@ static NSDictionary<NSString *, NSString *> *MSGPStringsForLanguage(NSString *la
     }
 }
 
+
+// Embedded Vietnamese fallback: when the tweak is injected into an IPA the
+// MessengerPlus.bundle (and its .strings) often does not travel with the
+// dylib, which made raw keys like "nav.settings" show in Settings. These
+// strings live in the binary so the UI is never key-only.
+static NSDictionary<NSString *, NSString *> *MSGPEmbeddedVietnamese(void) {
+    static NSDictionary *strings;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        strings = @{
+        @"appicon.error.failed": @"Không thể thay đổi biểu tượng Messenger.",
+        @"appicon.error.unsupported": @"Messenger này không cho phép thay đổi biểu tượng.",
+        @"cat.logs.summary": @"Nhật ký và chẩn đoán LEM Plus",
+        @"cat.logs.title": @"Nhật ký LEM Plus",
+        @"common.cancel": @"Huỷ",
+        @"common.ok": @"OK",
+        @"logs.recordedlines": @"Dòng nhật ký LEM Plus",
+        @"nav.settings": @"LEM Mod - Setting",
+        @"reset.confirm": @"Đặt lại",
+        @"reset.message": @"Mọi tuỳ chọn sẽ về mặc định. Không thể hoàn tác.",
+        @"reset.title": @"Đặt lại toàn bộ cài đặt",
+        @"row.appicon.title": @"Biểu tượng Messenger",
+        @"row.language.title": @"Ngôn ngữ",
+        @"row.logclear.desc": @"Xoá nhật ký chẩn đoán LEM Plus đã ghi.",
+        @"row.logclear.title": @"Xoá nhật ký",
+        @"row.logexport.desc": @"Chia sẻ nhật ký chẩn đoán LEM Plus dạng tệp văn bản.",
+        @"row.logexport.title": @"Xuất nhật ký",
+        @"row.suspend.desc": @"Đóng hẳn Messenger; mở lại để áp dụng thay đổi.",
+        @"row.suspend.title": @"Đóng ứng dụng",
+        @"search.empty": @"Không tìm thấy cài đặt",
+        @"search.placeholder": @"Tìm kiếm cài đặt",
+        @"story.markseen.message": @"Gửi xác nhận đã xem story này ngay?",
+        @"story.markseen.title": @"Đánh dấu đã xem",
+        @"toast.logCleared": @"Đã xoá nhật ký.",
+        @"toast.logEmpty": @"Chưa có nhật ký nào.",
+        @"toast.markSeenFailed": @"Không thể đánh dấu đã xem story này",
+        @"toast.markedSeen": @"Đã đánh dấu đã xem",
+        @"toast.mediaSaveFailed": @"Không thể lưu media này",
+        @"toast.mediaSaved": @"Đã lưu vào Ảnh",
+        @"toast.mediaSaving": @"Đang lưu vào Ảnh…",
+        @"toast.settingsReset": @"Đã đặt lại cài đặt",
+        @"update.failed": @"Không thể kiểm tra cập nhật.",
+        @"update.github": @"Tải từ GitHub",
+        @"update.later": @"Để sau",
+        @"update.nochangelog": @"Không có ghi chú thay đổi cho bản này.",
+        @"update.subtitle": @"Đã có phiên bản %@.",
+        @"update.telegram": @"Tải từ Telegram",
+        @"update.title": @"Có bản cập nhật",
+        @"update.uptodate": @"Anh đang dùng bản mới nhất.",
+        @"update.whatsnew": @"Có gì mới"
+        };
+    });
+    return strings;
+}
+
 NSString *MSGPLocalizedString(NSString *key) {
     if (key.length == 0) return key;
     NSString *language = [MSGPPrefs.shared stringForKey:MSGPKeyLanguage];
@@ -139,6 +194,15 @@ NSString *MSGPLocalizedString(NSString *key) {
     NSString *value = MSGPStringsForLanguage(language)[key];
     if (value) return value;
 
+    if (language.length == 0 || [language hasPrefix:@"vi"]) {
+        value = MSGPEmbeddedVietnamese()[key];
+        if (value) return value;
+    }
+
     value = MSGPStringsForLanguage(@"Base")[key];
+    if (value) return value;
+
+    // Bundle missing (IPA injection) or key absent: Vietnamese in-binary.
+    value = MSGPEmbeddedVietnamese()[key];
     return value ?: key;
 }

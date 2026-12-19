@@ -486,7 +486,8 @@ void LEMVoiceChooseStyle(UIViewController *vc){
  [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
  [vc presentViewController:a animated:YES completion:nil];
 }
-__attribute__((constructor)) static void LEMVoiceBoot(void){
+__attribute__((constructor)) static void LEMVoiceBoot(void){ if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
  dispatch_async(dispatch_get_main_queue(),^{
   installNativeVoice();
   for(NSNumber *delay in @[@2,@8,@20])dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay.doubleValue*NSEC_PER_SEC)),dispatch_get_main_queue(),^{installNativeVoice();});

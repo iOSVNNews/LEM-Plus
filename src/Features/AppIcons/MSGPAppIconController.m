@@ -39,6 +39,7 @@ static BOOL gMSGPSuppressIconAlert = NO;
 @implementation UIViewController (MSGPIconAlert)
 
 + (void)load {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         Method original = class_getInstanceMethod(
@@ -103,7 +104,7 @@ static BOOL gMSGPSuppressIconAlert = NO;
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
         NSMutableArray<NSDictionary *> *icons = [@[
-            @{ kTitle : @"Default",   kImage : @"AppIcon60x60" },
+            @{ kTitle : @"Mặc định",   kImage : @"AppIcon60x60" },
             @{ kName : @"AlternateAppIconDreamy",    kTitle : @"Dreamy",    kImage : @"AlternateAppIconDreamy" },
             @{ kName : @"AlternateAppIconChill",     kTitle : @"Chill",     kImage : @"AlternateAppIconChill" },
             @{ kName : @"AlternateAppIconFab",       kTitle : @"Fab",       kImage : @"AlternateAppIconFab" },
@@ -125,9 +126,13 @@ static BOOL gMSGPSuppressIconAlert = NO;
     NSDictionary *alternates = bundleIcons[@"CFBundleAlternateIcons"];
     if (![alternates isKindOfClass:NSDictionary.class]) return @[];
 
+    NSSet<NSString *> *presets = [NSSet setWithArray:@[
+        @"AlternateAppIconDreamy", @"AlternateAppIconChill",
+        @"AlternateAppIconFab", @"AlternateAppIconFierce",
+        @"AlternateAppIconLovey", @"AlternateAppIconVaporwave"]];
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
     for (NSString *name in alternates) {
-        if (![name hasPrefix:kCustomPrefix]) continue;
+        if ([presets containsObject:name]) continue;
         [entries addObject:@{ kName : name, kImage : name,
                               kTitle : [self displayNameForIcon:name] }];
     }
@@ -137,17 +142,24 @@ static BOOL gMSGPSuppressIconAlert = NO;
     return entries;
 }
 
-/// "msgplus_neon_glow" → "Neon Glow".
+/// "msgplus_neon_glow" / "AlternateAppIconNeonGlow" → a readable title.
 - (NSString *)displayNameForIcon:(NSString *)name {
-    NSString *base = [name substringFromIndex:kCustomPrefix.length];
+    NSString *base = name;
+    if ([base hasPrefix:kCustomPrefix]) {
+        base = [base substringFromIndex:kCustomPrefix.length];
+    } else if ([base hasPrefix:@"AlternateAppIcon"]) {
+        base = [base substringFromIndex:@"AlternateAppIcon".length];
+    }
     base = [base stringByReplacingOccurrencesOfString:@"_" withString:@" "];
     base = [base stringByReplacingOccurrencesOfString:@"-" withString:@" "];
-    return base.localizedCapitalizedString;
+    NSString *title = base.localizedCapitalizedString;
+    if ([title hasPrefix:@"Lem "]) title = [@"LEM" stringByAppendingString:[title substringFromIndex:3]];
+    return title;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"App Icon";
+    self.title = @"Biểu tượng Messenger";
     self.selectedName = [UIApplication.sharedApplication alternateIconName];
 
     // Same fixed dark panel as the rest of the tweak's screens, so the look
@@ -214,7 +226,9 @@ static BOOL gMSGPSuppressIconAlert = NO;
 
     // Messenger ships these previews as loose PNGs at its own bundle root, so
     // this is the main bundle, not the tweak's.
-    cell.imageView.image = [UIImage imageNamed:entry[kImage]];
+    cell.imageView.image = [UIImage imageNamed:entry[kImage]]
+        ?: [UIImage imageNamed:@"AppIcon60x60"]
+        ?: [UIImage systemImageNamed:@"app.badge.fill"];
     cell.imageView.layer.cornerRadius = 9.0;
     cell.imageView.layer.cornerCurve = kCACornerCurveContinuous;
     cell.imageView.clipsToBounds = YES;
@@ -272,7 +286,7 @@ static BOOL gMSGPSuppressIconAlert = NO;
                 [self showError:MSGPL(@"appicon.error.failed")];
             } else {
                 [MSGPToastManager.shared
-                    showMessage:[NSString stringWithFormat:@"%@ icon applied", title]
+                    showMessage:[NSString stringWithFormat:@"Đã áp dụng biểu tượng %@", title]
                         success:YES];
             }
         });

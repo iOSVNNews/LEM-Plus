@@ -158,7 +158,7 @@ static void changeIndividual(id owner,SEL cmd,UILongPressGestureRecognizer *g){
  if(g.state!=UIGestureRecognizerStateBegan||![MSGPPrefs.shared boolForKey:@"lem.privacy.chatGesture"])return;
  UIViewController *vc=owner;if(!vc.view.window||vc.presentedViewController||objc_getAssociatedObject(vc,&kShield))return;
  NSString *key=individualIdentity(vc);
- if(!key){UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Chưa xác minh được chat" message:@"Không khóa theo tên để tránh nhầm người. Gửi nhật ký tương thích trong LEM Mod." preferredStyle:UIAlertControllerStyleAlert];[a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];[vc presentViewController:a animated:YES completion:nil];return;}
+ if(!key){UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Chưa xác minh được chat" message:@"Không khóa theo tên để tránh nhầm người. Gửi LEM Plus tương thích trong LEM Mod." preferredStyle:UIAlertControllerStyleAlert];[a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];[vc presentViewController:a animated:YES completion:nil];return;}
  BOOL locked=[individualLocks() containsObject:key];
  UIAlertController *a=[UIAlertController alertControllerWithTitle:locked?@"Bỏ khóa cuộc chat này?":@"Khóa cuộc chat này?" message:@"Face ID cục bộ thử nghiệm, chỉ áp dụng màn hình chat. Không che thông báo hoặc thiết bị khác." preferredStyle:UIAlertControllerStyleAlert];
  __weak UIViewController *w=vc;
@@ -297,7 +297,8 @@ static void privacyInstall(void){
  if(privacyReady)return;
  privacyReady=chatHook("MSGThreadViewController");if(!privacyReady)privacyReady=chatHook("HCHKitChatScreen.HCHKitChatViewController");
 }
-__attribute__((constructor)) static void LEMPrivacyBoot(void){
+__attribute__((constructor)) static void LEMPrivacyBoot(void){ if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
  dispatch_async(dispatch_get_main_queue(),^{
     activeGlass=[NSMutableSet new];snapshotCovers=[NSMapTable weakToStrongObjectsMapTable];
     privacyInstall();

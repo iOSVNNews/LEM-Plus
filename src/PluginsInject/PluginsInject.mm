@@ -41,7 +41,8 @@ NSString *msgpAccessGroupFromEntitlements(void) {
 	return nil;
 }
 
-__attribute__((constructor)) static void PluginsInjectInit() {
+__attribute__((constructor)) static void PluginsInjectInit() { if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return; /* app-only: never run in appex/widget */
+
 	// Two load commands can be added independently: this runs twice per process.
 	if (!msgpClaimProcessOnce("MSGPPluginsInjectInstalled")) {
 		return;

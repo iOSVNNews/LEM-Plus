@@ -4,36 +4,32 @@
 #import "MSGPlus.h"
 #import "MSGPPrefs.h"
 #import "MSGPTrace.h"
+#import "LEMStartupGuard.h"
+#import "MSGPSettingsController.h"
 
 #import <mach-o/dyld.h>
 
 extern void MSGPInitChromeHooks(void);
-extern void MSGPInitUniversalHooks(void);
-extern void MSGPInitAppIconHooks(void);
-extern void MSGPInitPlusHooks(void);
-extern void MSGPInitStoryHooks(void);
 extern void MSGPInitTabBarHooks(void);
-extern void MSGPInitMediaHooks(void);
-extern void MSGPInitCallHooks(void);
-extern void MSGPInitReadReceiptHooks(void);
-extern void MSGPInitScreenshotHooks(void);
-extern void MSGPInitLinkHooks(void);
 extern void MSGPInitNotificationHooks(void);
+extern void MSGPInitAppIconHooks(void);
+extern "C" void LEMInitHushPort(void);
+extern "C" void LEMInitFunPack(void);
+extern "C" void LEMInitFunPack2(void);
+extern "C" void LEMInitSpecialContacts(void);
+extern "C" void LEMInitViewOnce(void);
 
 /// Safe to call repeatedly: every group latches itself with MSGP_ONCE.
 static void MSGPInstallHooks(void) {
     MSGPInitChromeHooks();
-    MSGPInitUniversalHooks();
-    MSGPInitAppIconHooks();
-    MSGPInitPlusHooks();
-    MSGPInitStoryHooks();
     MSGPInitTabBarHooks();
-    MSGPInitMediaHooks();
-    MSGPInitCallHooks();
-    MSGPInitReadReceiptHooks();
-    MSGPInitScreenshotHooks();
-    MSGPInitLinkHooks();
     MSGPInitNotificationHooks();
+    MSGPInitAppIconHooks();
+    LEMInitHushPort();
+    LEMInitFunPack();
+    LEMInitFunPack2();
+    LEMInitSpecialContacts();
+    LEMInitViewOnce();
 }
 
 /// Called for every image already loaded, then for each new one: a one-shot
@@ -43,6 +39,7 @@ static void MSGPImageDidLoad(const struct mach_header *header, intptr_t slide) {
 }
 
 %ctor {
+    if (![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.facebook.Messenger"]) return;
     @autoreleasepool {
         // No bundle id is hardcoded, so a re-signed IPA still activates.
         (void)MSGPPrefs.shared;
@@ -54,6 +51,14 @@ static void MSGPImageDidLoad(const struct mach_header *header, intptr_t slide) {
 
         // What is available now, then again as each framework arrives.
         MSGPInstallHooks();
+        MSGPDiag(@"startup", @"guard armed %@", LEMStartupReport());
+        [NSNotificationCenter.defaultCenter
+            addObserverForName:LEMStartupGuardDidChangeNotification
+                        object:nil
+                         queue:NSOperationQueue.mainQueue
+                    usingBlock:^(NSNotification *note) {
+                        MSGPDiag(@"startup", @"%@", LEMStartupReport());
+                    }];
         _dyld_register_func_for_add_image(&MSGPImageDidLoad);
 
         MSGPLog(@"loaded into %@", NSBundle.mainBundle.bundleIdentifier);

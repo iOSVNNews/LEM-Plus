@@ -43,7 +43,7 @@
         [self addSubview:icon];
 
         UILabel *label = [[UILabel alloc] init];
-        label.text = @"Messenger Plus";
+        label.text = @"LEM Plus";
         label.textColor = UIColor.whiteColor;
         label.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightRegular];
         label.translatesAutoresizingMaskIntoConstraints = NO;

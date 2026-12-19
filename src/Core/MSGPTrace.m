@@ -719,7 +719,7 @@ static NSString *MSGPLogHeader(NSUInteger lineCount) {
                                                      : @"NO (private Caches fallback)" ],
     ];
 
-    NSMutableString *text = [NSMutableString stringWithString:@"Messenger Plus log\n\n"];
+    NSMutableString *text = [NSMutableString stringWithString:@"LEM Plus log\n\n"];
     for (NSArray<NSString *> *row in rows) {
         [text appendFormat:@"%-14s ---->  %@\n", row[0].UTF8String, row[1]];
     }
@@ -753,7 +753,7 @@ NSURL *_Nullable MSGPLogWriteExportFile(void) {
              parts.tm_hour, parts.tm_min,
              parts.tm_mday, parts.tm_mon + 1, (parts.tm_year + 1900) % 100);
 
-    NSString *name = [NSString stringWithFormat:@"Messenger-Plus-%s.txt", stamp];
+    NSString *name = [NSString stringWithFormat:@"LEM-Plus-%s.txt", stamp];
     NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
 
     NSError *error = nil;
