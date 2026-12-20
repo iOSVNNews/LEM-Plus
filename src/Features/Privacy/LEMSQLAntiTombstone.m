@@ -154,49 +154,61 @@ static BOOL lemSinglePkReplacement(const char *sql, char *out, size_t outCap,
 }
 
 // Thread-local rewritten SQL or NULL to pass through unchanged.
+//
+// v1.4.6: MessFlow's exact rule set (verified by disassembling its
+// MessFlowJailed.dylib against Messenger 578.1.0). Only TWO kinds of
+// statement are touched, and each by the smallest edit that works:
+//   1. the recall UPDATE (prefix "...SET is_hidden = 1, is_tombstoned = 1"
+//      AND containing "text = NULL WHERE pk = ?"): the two flags flip to 0
+//      and the text is kept with a marker appended. Every bind parameter
+//      of the original statement stays exactly where it was.
+//   2. the attachment DELETEs: " AND 0" appended, so media survives.
+// Everything else passes through. v1.4.5 rebuilt whole statements and
+// also rewrote the bulk / thread-level / reversed-order tombstones, one
+// of them into a query with different binds.
+static BOOL lemReplaceOnce(char *buf, size_t cap, const char *find, const char *repl) {
+    char *hit = strstr(buf, find);
+    if (!hit) return NO;
+    size_t fl = strlen(find), rl = strlen(repl), tl = strlen(hit + fl);
+    if ((size_t)(hit - buf) + rl + tl + 1 > cap) return NO;
+    memmove(hit + rl, hit + fl, tl + 1);
+    memcpy(hit, repl, rl);
+    return YES;
+}
+
 static const char *lemSQLRewrite(const char *sql) {
     if (!sql) return NULL;
     const char *s = skipSpace(sql);
-    // Fast path: only UPDATE/DELETE can be tombstone statements.
-    // SELECT/INSERT/PRAGMA (the vast majority of prepares) bail on
-    // one byte compare -- no strstr scan, no prefs, no ObjC.
+    // Fast path: SELECT/INSERT/PRAGMA bail on one byte compare.
     if (s[0] != 'U' && s[0] != 'D') return NULL;
     if (!lemAntiUnsendOn()) return NULL;
-    if (!strstr(s,"client_messages") && !strstr(s,"client_attachments")) return NULL;
     static _Thread_local char buf[4096];
 
-    // Attachment rows survive: Messenger re-renders original media.
-    if (startsWith(s,"DELETE FROM client_attachments WHERE message_pk")) {
-        snprintf(buf,sizeof(buf),"%s AND 0",s);
-        // strip a trailing semicolon duplication risk: "…?; AND 0" invalid
-        char *semi = strchr(buf,';');
-        if (semi && semi[1]==' ') { memmove(semi,semi+1,strlen(semi+1)+1); }
-        atomic_fetch_add(&gAttachKeeps,1);
+    if (startsWith(s, "DELETE FROM attachments WHERE") ||
+        startsWith(s, "DELETE FROM client_attachments WHERE message_pk")) {
+        size_t n = strlen(s);
+        while (n && (s[n-1] == ';' || s[n-1] == ' ' || s[n-1] == '\n')) n--;
+        if (n + 8 > sizeof(buf)) return NULL;
+        memcpy(buf, s, n);
+        memcpy(buf + n, " AND 0", 7);
+        atomic_fetch_add(&gAttachKeeps, 1);
         return buf;
     }
-    if (!startsWith(s,"UPDATE client_messages SET")) return NULL;
-    if (!strstr(s,"is_tombstoned = 1")) return NULL;
 
-    // Bulk variant: WHERE pk IN (SELECT value FROM list_series_long_int(?))
-    if (strstr(s,"WHERE pk IN")) {
-        snprintf(buf,sizeof(buf),
-            "UPDATE client_messages SET is_hidden = 0, is_tombstoned = 0 "
-            "WHERE pk IN (SELECT value FROM list_series_long_int(?))");
-        atomic_fetch_add(&gRewrites,1);
-        return buf;
-    }
-    if (!strstr(s,"WHERE pk = ?")) return NULL;   // other bulk cleanup untouched
-    // Reconstruct: keep row visible, clear purge schedule, keep text +
-    // marker. Unreferenced earlier bind params are legal gaps in SQLite;
-    // a pk that is not the last parameter is handled by lemPkParam.
-    int tier = -1;
-    if (!lemSinglePkReplacement(s, buf, sizeof(buf), sizeof(buf) - 1, &tier))
-        return NULL;
-    int pkIndex = lemPkParam(s, NULL);
-    int n = atomic_fetch_add(&gRewrites,1)+1;
-    if (n<=20 || n%50==0)
-        MSGPDiag(@"recall-sql",@"sql anti-tombstone rewrite v144 n=%d pkParam=%d attachKeeps=%d bpHits=%d",
-                 n,pkIndex,atomic_load(&gAttachKeeps),atomic_load(&gBpHits));
+    if (!startsWith(s, "UPDATE client_messages SET is_hidden = 1, is_tombstoned = 1")) return NULL;
+    if (!strstr(s, "text = NULL WHERE pk = ?")) return NULL;
+    size_t n = strlen(s);
+    if (n + 1 > sizeof(buf)) return NULL;
+    memcpy(buf, s, n + 1);
+    if (!lemReplaceOnce(buf, sizeof(buf), "is_hidden = 1, is_tombstoned = 1",
+                        "is_hidden = 0, is_tombstoned = 0")) return NULL;
+    if (!lemReplaceOnce(buf, sizeof(buf), "text = NULL WHERE pk = ?",
+            "text = (IFNULL(text || char(10), '') || '[Đã thu hồi]') WHERE pk = ? "
+            "AND (text IS NULL OR text NOT LIKE '%[Đã thu hồi]%')")) return NULL;
+    int c = atomic_fetch_add(&gRewrites, 1) + 1;
+    if (c <= 20 || c % 50 == 0)
+        MSGPDiag(@"recall-sql", @"sql anti-tombstone rewrite v146 n=%d attachKeeps=%d bpHits=%d",
+                 c, atomic_load(&gAttachKeeps), atomic_load(&gBpHits));
     return buf;
 }
 
@@ -507,7 +519,11 @@ static void lemInstallOnce(void) {
     // works there is NO breakpoint at all -- zero per-statement cost,
     // which is what made v1.3.5/v1.3.6 lag. Patching in the
     // constructor also beats LightSpeed's prepared-statement cache.
-    if (lemResolveTarget()) {
+    // v1.4.6: no in-place __cstring patching. Restoring R-X on a page we
+    // wrote is a code-signing hazard on stock iOS, and MessFlow, which
+    // works, never does it: the prepare-time breakpoint is the only path.
+    static const BOOL kLemStringPatch = NO;
+    if (kLemStringPatch && lemResolveTarget()) {
         int found = lemScanStringPatches();
         int applied = found > 0 ? lemApplyStringPatches(lemAntiUnsendOn()) : 0;
         BOOL complete = found > 0 && applied == found && gUnpatchable == 0;
