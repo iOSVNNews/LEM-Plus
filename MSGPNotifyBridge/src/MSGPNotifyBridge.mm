@@ -147,15 +147,15 @@ static void msgpWarmSharedContainer(void) {
 #if MSGP_DIAG
 	NSString *incomingTitle = request.content.title ?: @"";
 	NSString *incomingBody = request.content.body ?: @"";
-	MSGPDiag(@"notify", @"NSE RAN id=%@ thread=%@ title='%@' body='%@' keys=%@", identifier,
-	         request.content.threadIdentifier, incomingTitle, incomingBody,
+	// Lengths, never the words: this goes into the same file as the app's own lines.
+	MSGPDiag(@"notify", @"NSE RAN title=%lu body=%lu keys=%@", (unsigned long)incomingTitle.length, (unsigned long)incomingBody.length,
 	         [request.content.userInfo.allKeys componentsJoinedByString:@","]);
 	NSDate *start = NSDate.date;
 #endif
 	[self msgp_didReceiveNotificationRequest:request withContentHandler:^(UNNotificationContent *finalContent) {
 #if MSGP_DIAG
-		MSGPDiag(@"notify", @"NSE RESULT id=%@ after %.2fs: title='%@' body='%@'", identifier,
-		         -start.timeIntervalSinceNow, finalContent.title, finalContent.body);
+		MSGPDiag(@"notify", @"NSE RESULT after %.2fs: title=%lu body=%lu",
+		         -start.timeIntervalSinceNow, (unsigned long)finalContent.title.length, (unsigned long)finalContent.body.length);
 #endif
 		// Emptied content is Messenger asking iOS to hide this push, which only
 		// the filtering entitlement can honour: iOS shows the push's own text

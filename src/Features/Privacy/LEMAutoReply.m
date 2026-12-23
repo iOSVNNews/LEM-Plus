@@ -257,7 +257,7 @@ static void sendReplyAnywhere(NSString *reply,long long thread,NSString *senderN
         }
         if(!opened)opened=tapInboxRow(senderName);
         navigated=opened;
-        if(!opened)MSGPDiag(@"autoreply",@"could not navigate to thread=%lld",thread);
+        if(!opened)MSGPDiag(@"autoreply",@"could not navigate to thread");
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(1.2*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
         sendReplyAnywhere(reply,thread,senderName,attempt+1,navigated);
@@ -289,7 +289,7 @@ static BOOL cooldownBlocked(long long thread){
     @synchronized(lastReplyAt){
         NSNumber *last=lastReplyAt[@(thread)];
         if(last&&now-last.doubleValue<cooldown){
-            MSGPDiag(@"autoreply",@"cooldown blocked thread=%lld remaining=%.0fs",thread,cooldown-(now-last.doubleValue));
+            MSGPDiag(@"autoreply",@"cooldown blocked thread, remaining=%.0fs",cooldown-(now-last.doubleValue));
             return YES;
         }
         lastReplyAt[@(thread)]=@(now);
@@ -394,9 +394,9 @@ static BOOL nameInList(NSString *name,NSArray<NSString *> *list){
     return NO;
 }
 static BOOL personAllowed(NSString *name){
-    if(nameInList(name,nameList(BlockKey))){MSGPDiag(@"autoreply",@"blocked person %@ (exclude list)",name?:@"?");return NO;}
+    if(nameInList(name,nameList(BlockKey))){MSGPDiag(@"autoreply",@"blocked person (exclude list)");return NO;}
     if([MSGPPrefs.shared boolForKey:OnlySelectedKey]){
-        if(!nameInList(name,nameList(AllowKey))){MSGPDiag(@"autoreply",@"skipped %@ (not in selected people)",name?:@"?");return NO;}
+        if(!nameInList(name,nameList(AllowKey))){MSGPDiag(@"autoreply",@"skipped (not in selected people)");return NO;}
     }
     return YES;
 }
@@ -643,8 +643,8 @@ static NSArray<NSDictionary *> *scanInboxCandidates(void){
             if([lp hasPrefix:@"bạn:"]||[lp hasPrefix:@"you:"]||[lp containsString:@"đã gửi một ảnh"]||[lp containsString:@"sent a photo"]||[lp containsString:@"đã xóa một tin nhắn"])continue;
             NSInteger unread=unreadCountIn(preview);
             NSInteger maxUnread=(NSInteger)MAX(1,MIN(100,[MSGPPrefs.shared doubleForKey:MaxUnreadKey]?:10));
-            if(unread>maxUnread){MSGPDiag(@"autoreply",@"inbox scan skip %@ unread=%ld > %ld (huge backlog)",name,(long)unread,(long)maxUnread);continue;}
-            if(scanPreviewUnsafe(name,preview)){MSGPDiag(@"autoreply",@"inbox scan skip %@ (system/new-friend/count-only preview)",name);continue;}
+            if(unread>maxUnread){MSGPDiag(@"autoreply",@"inbox scan skip unread=%ld > %ld (huge backlog)",(long)unread,(long)maxUnread);continue;}
+            if(scanPreviewUnsafe(name,preview)){MSGPDiag(@"autoreply",@"inbox scan skip (system/new-friend/count-only preview)");continue;}
             // Group preview "Sender: text" — strip sender for matching, keep name for tap.
             NSString *body=preview;
             NSRange colon=[preview rangeOfString:@": "];
@@ -707,11 +707,11 @@ static void processScanQueue(void){
     logHistory(name,reply);
     if(![reply containsString:LEMAutoReplyMark])reply=[reply stringByAppendingString:LEMAutoReplyMark];
     double gap=6.0+arc4random_uniform(121)/10.0; // 6-18s human pace between threads
-    MSGPDiag(@"autoreply",@"inbox scan replying to %@ in %.0fs",name,gap);
+    MSGPDiag(@"autoreply",@"inbox scan replying in %.0fs",gap);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(gap*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
     if(![MSGPPrefs.shared boolForKey:EnabledKey]){scanRunning=NO;[scanQueue removeAllObjects];return;}
     if(!tapInboxRow(name)){
-        MSGPDiag(@"autoreply",@"inbox scan row not found %@",name);
+        MSGPDiag(@"autoreply",@"inbox scan row not found");
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(5.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{processScanQueue();});
         return;
     }

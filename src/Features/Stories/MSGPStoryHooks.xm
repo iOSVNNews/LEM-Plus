@@ -209,7 +209,7 @@ static const CGFloat kMSGPSeenButtonBox = 48.0;
                      logsPersistExposure:YES];
     gAllowSeenPassthrough = NO;
 
-    MSGPDiag(@"story", @"marked %@ as seen in bucket %@", feedEncodedID, bucketID);
+    MSGPDiag(@"story", @"marked one as seen");
     [MSGPToastManager.shared showMessage:MSGPL(@"toast.markedSeen") success:YES];
 }
 

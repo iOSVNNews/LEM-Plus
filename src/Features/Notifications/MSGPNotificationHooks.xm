@@ -29,13 +29,11 @@ extern "C" void LEMAutoReplyCaptureNotification(NSString *title, NSString *body,
     } else {
         %orig;
     }
-    MSGPDiag(@"notify", @"app posted id=%@ thread=%@ body=%lu keys=%@", request.identifier,
-             posted.threadIdentifier, (unsigned long)posted.body.length,
+    MSGPDiag(@"notify", @"app posted body=%lu keys=%@", (unsigned long)posted.body.length,
              [posted.userInfo.allKeys componentsJoinedByString:@","]);
     MSGPNotificationCollapse(self, posted, request.identifier, ^(NSUInteger dropped) {
         if (dropped) {
-            MSGPDiag(@"notify", @"dropped %lu stub(s) for %@", (unsigned long)dropped,
-                     posted.threadIdentifier.length ? posted.threadIdentifier : posted.title);
+            MSGPDiag(@"notify", @"dropped %lu stub(s)", (unsigned long)dropped);
         }
     });
 }

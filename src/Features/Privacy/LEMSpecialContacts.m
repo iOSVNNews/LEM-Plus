@@ -83,7 +83,7 @@ static void LEMSpecialRecord(NSString *name, NSString *event, BOOL toast) {
     [MSGPPrefs.shared setString:[lines componentsJoinedByString:@"\n"]
                          forKey:kSpecialTimeline];
     [MSGPPrefs.shared commit];
-    MSGPLog(@"[special] %@", line);
+    MSGPLog(@"[special] noted");
     if (toast && [MSGPPrefs.shared boolForKey:kSpecialNotify] &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
         [MSGPToastManager.shared

@@ -43,6 +43,43 @@ static NSString *MSGPLogFormatLine(BOOL ok, NSString *_Nullable tag, NSString *m
                                       MSGPLogStamp(), ok ? @"+" : @"-", process, message];
 }
 
+#pragma mark - Nothing personal
+
+// The record is meant to be handed to someone else. Whatever a line is given, the numbers of
+// conversations and accounts, links and addresses never get as far as the file.
+static NSString *MSGPLogScrub(NSString *line) {
+    const char *c = line.UTF8String;
+    if (!c) return line;
+    int run = 0; BOOL look = NO;
+    for (const char *p = c; *p && !look; p++) {
+        BOOL hex = (*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f') || (*p >= 'A' && *p <= 'F');
+        run = hex ? run + 1 : 0;
+        look = run >= 9 || *p == '@' || (*p == ':' && p[1] == '/' && p[2] == '/');
+    }
+    if (!look) return line;
+    static NSArray<NSArray *> *rules;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSArray *raw = @[
+            @[ @"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}", @"<mã>" ],
+            @[ @"([A-Za-z][A-Za-z0-9+.-]*://[^/\\s?#]+)[^\\s]*", @"$1/…" ],
+            @[ @"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+", @"<email>" ],
+            @[ @"(?<![0-9A-Za-z])(?=[a-z]*[0-9])[0-9a-f]{12,}(?![0-9A-Za-z])", @"<mã>" ],
+            @[ @"[0-9]{9,}", @"<số>" ],
+        ];
+        NSMutableArray *made = [NSMutableArray array];
+        for (NSArray *rule in raw) {
+            NSRegularExpression *rx = [NSRegularExpression regularExpressionWithPattern:rule[0] options:0 error:nil];
+            if (rx) [made addObject:@[ rx, rule[1] ]];
+        }
+        rules = made;
+    });
+    NSString *clean = line;
+    for (NSArray *rule in rules)
+        clean = [(NSRegularExpression *)rule[0] stringByReplacingMatchesInString:clean options:0 range:NSMakeRange(0, clean.length) withTemplate:rule[1]];
+    return clean;
+}
+
 #pragma mark - The log handle
 
 os_log_t MSGPTraceLog(void) {
@@ -329,7 +366,13 @@ static NSMutableArray<NSString *> *MSGPLogLines(void) {
         // Driving it from a constructor is not "at launch": constructor order
         // is not a call site's to choose, so the clear would land mid-startup
         // and wipe what earlier constructors recorded.
-        if (MSGPLogWindowRolledOver(path)) {
+        // What versions before 1.4.7 wrote held names: emptied once.
+        BOOL unclean = path.length && access([path stringByAppendingPathExtension:@"clean"].fileSystemRepresentation, F_OK) != 0;
+        if (unclean) {
+            int mark = open([path stringByAppendingPathExtension:@"clean"].fileSystemRepresentation, O_WRONLY | O_CREAT, 0644);
+            if (mark >= 0) close(mark);
+        }
+        if (MSGPLogWindowRolledOver(path) || unclean) {
             if (path.length) (void)truncate(path.fileSystemRepresentation, 0);
         } else if (MSGPLogsKeepAcrossLaunches()) {
             NSString *existing = path.length ? [NSString stringWithContentsOfFile:path
@@ -444,6 +487,7 @@ static void MSGPLogFlushAtExit(void) {
 
 void MSGPLogRecord(BOOL ok, NSString *_Nullable tag, NSString *message) {
     if (!message.length) return;
+    message = MSGPLogScrub(message);
 
     // Before any lock: resolving runs the App-Group redirect hook and the
     // preference read runs the suite hook, and both log, so they have to happen
@@ -714,7 +758,7 @@ static NSString *MSGPLogHeader(NSUInteger lineCount) {
         // Which file this came from and whether the extension could reach it.
         // Built outside both locks, so asking is safe here and nowhere inside
         // the funnel.
-        @[ @"trace_file",    MSGPTraceFilePath() ],
+        @[ @"trace_file",    MSGPTraceFilePath().lastPathComponent ?: @"-" ],
         @[ @"trace_shared",  MSGPTraceFileIsShared() ? @"yes (shared App-Group container)"
                                                      : @"NO (private Caches fallback)" ],
     ];
@@ -735,7 +779,7 @@ NSString *MSGPLogExportText(void) {
 
     NSMutableString *text = [NSMutableString stringWithString:MSGPLogHeader(snapshot.count)];
     for (NSString *line in snapshot) {
-        [text appendString:line];
+        [text appendString:MSGPLogScrub(line)];
         [text appendString:@"\n"];
     }
     return text;
